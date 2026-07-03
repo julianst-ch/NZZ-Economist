@@ -151,35 +151,24 @@
             background: linear-gradient(to bottom, transparent, var(--bg-color));
         }
 
-        /* Textbereich von unten aufgebaut - Um 3% (3vh) angehoben */
+        /* Textbereich klassisch von oben nach unten (Standard Column) */
         .content-container {
             flex: 1;
-            padding: 2.5vh 6% 5.0vh 6%; /* Erhöhtes unteres Padding zieht die Texte sicher von der Unterkante weg */
+            padding: 3vh 6% 4vh 6%;
             display: flex;
-            flex-direction: column-reverse; 
+            flex-direction: column; 
             justify-content: flex-start;
             background-color: var(--bg-color);
             overflow: hidden;
         }
 
-        .story-author {
-            font-size: 1.8vh;
-            color: var(--text-muted);
-            padding-top: 0.8vh;
-            margin-bottom: 0.2vh;
-            opacity: 0.7;
-        }
-
-        /* Beschreibung (Untertitel) */
-        .story-description {
-            font-size: 2.3vh; 
-            line-height: 1.50; 
-            color: var(--text-muted);
-            font-weight: 400;
-            display: -webkit-box;
-            -webkit-box-orient: vertical;
-            overflow: hidden;
-            margin-bottom: 1.8vh; 
+        .ticker-badge {
+            font-size: 1.6vh;
+            text-transform: uppercase;
+            font-weight: 800;
+            letter-spacing: 1.5px;
+            color: var(--accent-blue);
+            margin-bottom: 1.2vh;
         }
 
         /* Titel */
@@ -191,17 +180,28 @@
             color: var(--text-color);
             letter-spacing: -0.3px;
             word-break: break-word;
-            margin-bottom: 1.2vh;
+            margin-bottom: 1.5vh;
             display: block; 
         }
 
-        .ticker-badge {
-            font-size: 1.6vh;
-            text-transform: uppercase;
-            font-weight: 800;
-            letter-spacing: 1.5px;
-            color: var(--accent-blue);
-            margin-bottom: 1.2vh;
+        /* Beschreibung (Untertitel) */
+        .story-description {
+            font-size: 2.3vh; 
+            line-height: 1.50; 
+            color: var(--text-muted);
+            font-weight: 400;
+            display: -webkit-box;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            margin-bottom: 1.5vh; 
+        }
+
+        .story-author {
+            font-size: 1.8vh;
+            color: var(--text-muted);
+            margin-top: auto; /* Schiebt den Autor elegant ganz nach unten, falls Platz ist */
+            padding-top: 1vh;
+            opacity: 0.7;
         }
     </style>
 </head>
@@ -397,15 +397,16 @@
                 const slide = document.createElement('div');
                 slide.className = 'slide ' + (idx === 0 ? 'active' : '');
                 
+                // Hier wurde die logische Reihenfolge von oben nach unten wiederhergestellt
                 slide.innerHTML = `
                     <div class="image-container">
                         <img class="story-img" src="${story.imageUrl}" alt="News">
                     </div>
                     <div class="content-container">
-                        ${story.creator ? `<p class="story-author">${story.creator}</p>` : ''}
-                        <p class="story-description">${story.description}</p>
-                        <h1 class="story-title">${story.title}</h1>
                         ${story.title.toLowerCase().includes('live') || story.title.toLowerCase().includes('ticker') ? '<div class="ticker-badge">LIVE-TICKER</div>' : ''}
+                        <h1 class="story-title">${story.title}</h1>
+                        <p class="story-description">${story.description}</p>
+                        ${story.creator ? `<p class="story-author">${story.creator}</p>` : ''}
                     </div>
                 `;
                 slidesContainer.appendChild(slide);
@@ -439,19 +440,17 @@
                 const titleLineHeightPx = titleFontSizePx * 1.25;
                 const activeTitleLines = Math.round(titleEl.offsetHeight / titleLineHeightPx);
 
-                // Strikte Abhängigkeit laut Matrix
                 let maxAllowedDescLines = 4;
-                if (activeTitleLines >= 6) {
+                if (activeTitleLines >= 5) {
+                    maxAllowedDescLines = 3; // Reduziert Zeilen bei gigantischen Titeln, um Platz zu sparen
+                } else if (activeTitleLines === 4) {
+                    maxAllowedDescLines = 4;
+                } else if (activeTitleLines <= 3) {
                     maxAllowedDescLines = 5;
-                } else if (activeTitleLines === 5) {
-                    maxAllowedDescLines = 5;
-                } else if (activeTitleLines <= 4) {
-                    maxAllowedDescLines = 6;
                 }
 
                 if (descEl) {
                     descEl.style.webkitLineClamp = maxAllowedDescLines;
-                    descEl.style.minHeight = `calc(4 * 1.50 * ${descSize}vh)`;
                 }
 
                 const totalNeededHeight = 
@@ -460,12 +459,11 @@
                     (descEl?.offsetHeight || 0) + descMargin +
                     (slide.querySelector('.story-author')?.offsetHeight || 0) + authorPadding;
                 
-                // Puffer bleibt strikt eingerechnet
-                const maxAllowedHeight = content.clientHeight - 16;
+                const maxAllowedHeight = content.clientHeight - 10;
 
                 if (totalNeededHeight > maxAllowedHeight) {
-                    if (titleSize > 1.8) titleSize -= 0.06;
-                    if (descSize > 1.4 && descEl) descSize -= 0.03;
+                    if (titleSize > 2.2) titleSize -= 0.08;
+                    if (descSize > 1.6 && descEl) descSize -= 0.04;
 
                     titleEl.style.fontSize = titleSize + 'vh';
                     if (descEl) descEl.style.fontSize = descSize + 'vh';
@@ -492,7 +490,8 @@
 
             const activeSlide = slides[currentIndex];
             if (activeSlide) {
-                adjustFontSize(activeSlide);
+                // Resize wird kurz verzögert ausgeführt, um korrekte clientHeight-Werte zu garantieren
+                setTimeout(() => adjustFontSize(activeSlide), 10);
             }
 
             document.getElementById('headerCategory').innerText = story.category;
