@@ -151,7 +151,7 @@
             background: linear-gradient(to bottom, transparent, var(--bg-color));
         }
 
-        /* Textbereich klassisch von oben nach unten (Standard Column) */
+        /* Textbereich von oben nach unten aufgebaut */
         .content-container {
             flex: 1;
             padding: 3vh 6% 4vh 6%;
@@ -171,7 +171,7 @@
             margin-bottom: 1.2vh;
         }
 
-        /* Titel */
+        /* Titel steht sicher oben */
         .story-title {
             font-family: Georgia, serif;
             font-size: 4.2vh; 
@@ -184,7 +184,7 @@
             display: block; 
         }
 
-        /* Beschreibung (Untertitel) */
+        /* Beschreibung (Untertitel) mit nativem Ellipsis-Support (...) */
         .story-description {
             font-size: 2.3vh; 
             line-height: 1.50; 
@@ -193,13 +193,15 @@
             display: -webkit-box;
             -webkit-box-orient: vertical;
             overflow: hidden;
+            text-overflow: ellipsis;
             margin-bottom: 1.5vh; 
+            padding-bottom: 4px; /* Garantiert Platz für g, p, q Unterlängen bei Line-Clamp */
         }
 
         .story-author {
             font-size: 1.8vh;
             color: var(--text-muted);
-            margin-top: auto; /* Schiebt den Autor elegant ganz nach unten, falls Platz ist */
+            margin-top: auto; /* Schiebt Autor nach unten, falls Platz vorhanden */
             padding-top: 1vh;
             opacity: 0.7;
         }
@@ -397,7 +399,6 @@
                 const slide = document.createElement('div');
                 slide.className = 'slide ' + (idx === 0 ? 'active' : '');
                 
-                // Hier wurde die logische Reihenfolge von oben nach unten wiederhergestellt
                 slide.innerHTML = `
                     <div class="image-container">
                         <img class="story-img" src="${story.imageUrl}" alt="News">
@@ -425,49 +426,57 @@
             let titleSize = 4.2; 
             let descSize = 2.3;
             
-            titleEl.style.fontSize = titleSize + 'vh';
-            if (descEl) descEl.style.fontSize = descSize + 'vh';
+            const badgeEl = slide.querySelector('.ticker-badge');
+            const authorEl = slide.querySelector('.story-author');
 
-            const badgeMargin = slide.querySelector('.ticker-badge') ? parseFloat(window.getComputedStyle(slide.querySelector('.ticker-badge')).marginBottom) : 0;
+            const badgeMargin = badgeEl ? parseFloat(window.getComputedStyle(badgeEl).marginBottom) : 0;
             const titleMargin = parseFloat(window.getComputedStyle(titleEl).marginBottom);
             const descMargin = descEl ? parseFloat(window.getComputedStyle(descEl).marginBottom) : 0;
-            const authorPadding = slide.querySelector('.story-author') ? parseFloat(window.getComputedStyle(slide.querySelector('.story-author')).paddingTop) : 0;
+            const authorPadding = authorEl ? parseFloat(window.getComputedStyle(authorEl).paddingTop) : 0;
+
+            const contentStyle = window.getComputedStyle(content);
+            const paddingTop = parseFloat(contentStyle.paddingTop);
+            const paddingBottom = parseFloat(contentStyle.paddingBottom);
+            
+            // Definiert den maximal verfügbaren Platz im inneren Container abzüglich eines Sicherheits-Puffers
+            const maxAllowedHeight = content.clientHeight - paddingTop - paddingBottom - 16;
 
             let safetyCounter = 0;
 
             while (safetyCounter < 60) {
+                titleEl.style.fontSize = titleSize + 'vh';
+                if (descEl) descEl.style.fontSize = descSize + 'vh';
+
+                // Berechne die aktuelle Zeilenanzahl des Titels anhand der Line-Height
                 const titleFontSizePx = parseFloat(window.getComputedStyle(titleEl).fontSize);
-                const titleLineHeightPx = titleFontSizePx * 1.25;
+                const titleLineHeightPx = titleFontSizePx * 1.25; 
                 const activeTitleLines = Math.round(titleEl.offsetHeight / titleLineHeightPx);
 
-                let maxAllowedDescLines = 4;
-                if (activeTitleLines >= 5) {
-                    maxAllowedDescLines = 3; // Reduziert Zeilen bei gigantischen Titeln, um Platz zu sparen
-                } else if (activeTitleLines === 4) {
-                    maxAllowedDescLines = 4;
-                } else if (activeTitleLines <= 3) {
+                // Exakte Umsetzung deiner Matrix-Regeln
+                let maxAllowedDescLines = 6;
+                if (activeTitleLines >= 6) {
                     maxAllowedDescLines = 5;
+                } else if (activeTitleLines === 5) {
+                    maxAllowedDescLines = 5;
+                } else if (activeTitleLines <= 4) {
+                    maxAllowedDescLines = 6;
                 }
 
                 if (descEl) {
                     descEl.style.webkitLineClamp = maxAllowedDescLines;
                 }
 
+                // Kalkulation der tatsächlich benötigten Höhe aller Elemente
                 const totalNeededHeight = 
-                    (slide.querySelector('.ticker-badge')?.offsetHeight || 0) + badgeMargin +
+                    (badgeEl ? badgeEl.offsetHeight : 0) + badgeMargin +
                     titleEl.offsetHeight + titleMargin +
-                    (descEl?.offsetHeight || 0) + descMargin +
-                    (slide.querySelector('.story-author')?.offsetHeight || 0) + authorPadding;
-                
-                const maxAllowedHeight = content.clientHeight - 10;
+                    (descEl ? descEl.offsetHeight : 0) + descMargin +
+                    (authorEl ? authorEl.offsetHeight : 0) + authorPadding;
 
+                // Falls der Text zu groß ist, wird er Schritt für Schritt herunterskaliert
                 if (totalNeededHeight > maxAllowedHeight) {
-                    if (titleSize > 2.2) titleSize -= 0.08;
-                    if (descSize > 1.6 && descEl) descSize -= 0.04;
-
-                    titleEl.style.fontSize = titleSize + 'vh';
-                    if (descEl) descEl.style.fontSize = descSize + 'vh';
-                    
+                    if (titleSize > 2.0) titleSize -= 0.06;
+                    if (descSize > 1.4 && descEl) descSize -= 0.03;
                     safetyCounter++;
                 } else {
                     break;
@@ -490,8 +499,8 @@
 
             const activeSlide = slides[currentIndex];
             if (activeSlide) {
-                // Resize wird kurz verzögert ausgeführt, um korrekte clientHeight-Werte zu garantieren
-                setTimeout(() => adjustFontSize(activeSlide), 10);
+                // Ein kurzes Timeout sorgt dafür, dass das DOM sicher bereit für die Höhenberechnung ist
+                setTimeout(() => adjustFontSize(activeSlide), 20);
             }
 
             document.getElementById('headerCategory').innerText = story.category;
