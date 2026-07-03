@@ -151,61 +151,59 @@
             background: linear-gradient(to bottom, transparent, var(--bg-color));
         }
 
-        /* Textbereich: padding-bottom auf 1.5vh reduziert, um den roten Bereich freizugeben */
+        /* Textbereich: Baut sich dank column-reverse von UNTEN nach OBEN auf */
         .content-container {
             flex: 1;
             padding: 2.5vh 6% 1.5vh 6%; 
             display: flex;
-            flex-direction: column;
+            flex-direction: column-reverse; /* WICHTIG: Richtet Elemente an der Unterkante aus */
             justify-content: flex-start;
             background-color: var(--bg-color);
-            overflow: hidden;
-        }
-
-        .ticker-badge {
-            align-self: flex-start;
-            font-size: 1.6vh;
-            text-transform: uppercase;
-            font-weight: 800;
-            letter-spacing: 1.5px;
-            color: var(--accent-blue);
-            margin-bottom: 1.2vh;
-        }
-
-        /* Titel */
-        .story-title {
-            font-family: Georgia, serif;
-            font-size: 4.2vh; 
-            line-height: 1.25; 
-            font-weight: 700;
-            margin-bottom: 1.8vh;
-            color: var(--text-color);
-            letter-spacing: -0.3px;
-            word-break: break-word;
-            display: -webkit-box;
-            -webkit-line-clamp: 5;
-            -webkit-box-orient: vertical;
-            overflow: hidden;
-        }
-
-        /* Beschreibung: Maximiert auf bis zu 6 Zeilen, falls Platz benötigt wird */
-        .story-description {
-            font-size: 2.3vh; 
-            line-height: 1.50; 
-            color: var(--text-muted);
-            font-weight: 400;
-            display: -webkit-box;
-            -webkit-line-clamp: 6;
-            -webkit-box-orient: vertical;
             overflow: hidden;
         }
 
         .story-author {
             font-size: 1.8vh;
             color: var(--text-muted);
-            margin-top: auto;
-            padding-top: 1.5vh;
+            padding-top: 1.0vh;
+            margin-bottom: 0.5vh;
             opacity: 0.7;
+        }
+
+        /* Beschreibung (Untertitel): Blockiert immer min. 4 Zeilen, erlaubt 5 */
+        .story-description {
+            font-size: 2.3vh; 
+            line-height: 1.50; 
+            color: var(--text-muted);
+            font-weight: 400;
+            min-height: calc(4 * 1.50 * 2.3vh); /* Reserviert fix Platz für 4 Zeilen */
+            display: -webkit-box;
+            -webkit-line-clamp: 5; /* Schneidet hart nach der 5. Zeile ab falls nötig mit ... */
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            margin-bottom: 1.8vh; /* Abstand zum Titel darüber */
+        }
+
+        /* Titel: Wächst unbegrenzt nach oben weg, wird vom JS geschützt */
+        .story-title {
+            font-family: Georgia, serif;
+            font-size: 4.2vh; 
+            line-height: 1.25; 
+            font-weight: 700;
+            color: var(--text-color);
+            letter-spacing: -0.3px;
+            word-break: break-word;
+            margin-bottom: 1.2vh;
+            display: block; /* Volle Flexibilität nach oben */
+        }
+
+        .ticker-badge {
+            font-size: 1.6vh;
+            text-transform: uppercase;
+            font-weight: 800;
+            letter-spacing: 1.5px;
+            color: var(--accent-blue);
+            margin-bottom: 1.2vh;
         }
     </style>
 </head>
@@ -400,15 +398,17 @@
 
                 const slide = document.createElement('div');
                 slide.className = 'slide ' + (idx === 0 ? 'active' : '');
+                
+                // Dank column-reverse bauen wir das DOM von unten nach oben auf:
                 slide.innerHTML = `
                     <div class="image-container">
                         <img class="story-img" src="${story.imageUrl}" alt="News">
                     </div>
                     <div class="content-container">
-                        ${story.title.toLowerCase().includes('live') || story.title.toLowerCase().includes('ticker') ? '<div class="ticker-badge">LIVE-TICKER</div>' : ''}
-                        <h1 class="story-title">${story.title}</h1>
-                        <p class="story-description">${story.description}</p>
                         ${story.creator ? `<p class="story-author">${story.creator}</p>` : ''}
+                        <p class="story-description">${story.description}</p>
+                        <h1 class="story-title">${story.title}</h1>
+                        ${story.title.toLowerCase().includes('live') || story.title.toLowerCase().includes('ticker') ? '<div class="ticker-badge">LIVE-TICKER</div>' : ''}
                     </div>
                 `;
                 slidesContainer.appendChild(slide);
@@ -418,6 +418,7 @@
             setTimeout(fetchFeed, stories.length * STORY_DURATION);
         }
 
+        // KORRIGIERTE AUTOMATISCHE GRÖSSENANPASSUNG VON UNTEN
         function adjustFontSize(slide) {
             const content = slide.querySelector('.content-container');
             const titleEl = slide.querySelector('.story-title');
@@ -434,35 +435,31 @@
 
             const badgeMargin = slide.querySelector('.ticker-badge') ? parseFloat(window.getComputedStyle(slide.querySelector('.ticker-badge')).marginBottom) : 0;
             const titleMargin = parseFloat(window.getComputedStyle(titleEl).marginBottom);
+            const descMargin = descEl ? parseFloat(window.getComputedStyle(descEl).marginBottom) : 0;
             const authorPadding = slide.querySelector('.story-author') ? parseFloat(window.getComputedStyle(slide.querySelector('.story-author')).paddingTop) : 0;
 
-            while (safetyCounter < 45) {
-                const titleFontSizePx = parseFloat(window.getComputedStyle(titleEl).fontSize);
-                const titleLineHeightPx = titleFontSizePx * 1.25;
-                const titleLines = Math.ceil((titleEl.offsetHeight - 1) / titleLineHeightPx);
-
-                let descLines = 0;
-                if (descEl) {
-                    const descFontSizePx = parseFloat(window.getComputedStyle(descEl).fontSize);
-                    const descLineHeightPx = descFontSizePx * 1.50;
-                    descLines = Math.ceil((descEl.offsetHeight - 1) / descLineHeightPx);
-                }
-
+            while (safetyCounter < 50) {
+                // Dynamisch berechnen, wie viel Platz alle Textelemente in der unteren Hälfte verbrauchen
                 const totalNeededHeight = 
                     (slide.querySelector('.ticker-badge')?.offsetHeight || 0) + badgeMargin +
                     titleEl.offsetHeight + titleMargin +
-                    (descEl?.offsetHeight || 0) +
+                    (descEl?.offsetHeight || 0) + descMargin +
                     (slide.querySelector('.story-author')?.offsetHeight || 0) + authorPadding;
                 
-                // Erlaubt das Wachstum des Texts bis ganz nach unten (nur noch 2px Puffer statt 5px)
-                const maxAllowedHeight = content.clientHeight - 2;
+                // Maximal verfügbarer Raum in der unteren Bildschirmhälfte minus kleiner Sicherheitspuffer
+                const maxAllowedHeight = content.clientHeight - 4;
 
-                if (titleLines > 5 || descLines > 6 || totalNeededHeight > maxAllowedHeight) {
+                // Falls der Text nach oben hin ausbricht und das Bild schneiden würde, verkleinern wir
+                if (totalNeededHeight > maxAllowedHeight) {
                     if (titleSize > 1.8) titleSize -= 0.08;
                     if (descSize > 1.4 && descEl) descSize -= 0.04;
 
                     titleEl.style.fontSize = titleSize + 'vh';
-                    if (descEl) descEl.style.fontSize = descSize + 'vh';
+                    if (descEl) {
+                        descEl.style.fontSize = descSize + 'vh';
+                        // Dynamisches min-height anpassen, damit das Verhältnis bei Verkleinerung intakt bleibt
+                        descEl.style.minHeight = `calc(4 * 1.50 * ${descSize}vh)`;
+                    }
                     
                     safetyCounter++;
                 } else {
