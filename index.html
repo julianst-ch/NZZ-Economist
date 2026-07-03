@@ -151,10 +151,10 @@
             background: linear-gradient(to bottom, transparent, var(--bg-color));
         }
 
-        /* Textbereich: Ausrichtung strikt von unten nach oben */
+        /* Textbereich von unten aufgebaut */
         .content-container {
             flex: 1;
-            padding: 2.5vh 6% 1.8vh 6%; 
+            padding: 2.5vh 6% 2.0vh 6%; /* Leicht erhöhtes unteres Padding für zusätzliche Sicherheit bei Unterlängen */
             display: flex;
             flex-direction: column-reverse; 
             justify-content: flex-start;
@@ -165,26 +165,24 @@
         .story-author {
             font-size: 1.8vh;
             color: var(--text-muted);
-            padding-top: 1.0vh;
-            margin-bottom: 0.3vh;
+            padding-top: 0.8vh;
+            margin-bottom: 0.2vh;
             opacity: 0.7;
         }
 
-        /* Beschreibung (Untertitel): Fixiert auf maximal 5 Zeilen mit sauberem Cutoff */
+        /* Beschreibung (Untertitel): Zeilenlimit & min-height werden JETZT DYNAMISCH via JS gesteuert */
         .story-description {
             font-size: 2.3vh; 
             line-height: 1.50; 
             color: var(--text-muted);
             font-weight: 400;
-            min-height: calc(4 * 1.50 * 2.3vh); 
             display: -webkit-box;
-            -webkit-line-clamp: 5; 
             -webkit-box-orient: vertical;
             overflow: hidden;
             margin-bottom: 1.8vh; 
         }
 
-        /* Titel: Flexibel nach oben baubar */
+        /* Titel */
         .story-title {
             font-family: Georgia, serif;
             font-size: 4.2vh; 
@@ -417,46 +415,66 @@
             setTimeout(fetchFeed, stories.length * STORY_DURATION);
         }
 
-        // DYNAMISCHE BERECHNUNG MIT FOKUS AUF UNTERLÄNGEN-SCHUTZ
+        // PRÄZISE DYNAMISCHE MATRIX FÜR TITEL- UND UNTERTITELZEILEN
         function adjustFontSize(slide) {
             const content = slide.querySelector('.content-container');
             const titleEl = slide.querySelector('.story-title');
             const descEl = slide.querySelector('.story-description');
             if (!content || !titleEl) return;
 
+            // Ausgangsgrößen zurücksetzen
             let titleSize = 4.2; 
             let descSize = 2.3;
             
             titleEl.style.fontSize = titleSize + 'vh';
             if (descEl) descEl.style.fontSize = descSize + 'vh';
 
-            let safetyCounter = 0;
-
             const badgeMargin = slide.querySelector('.ticker-badge') ? parseFloat(window.getComputedStyle(slide.querySelector('.ticker-badge')).marginBottom) : 0;
             const titleMargin = parseFloat(window.getComputedStyle(titleEl).marginBottom);
             const descMargin = descEl ? parseFloat(window.getComputedStyle(descEl).marginBottom) : 0;
             const authorPadding = slide.querySelector('.story-author') ? parseFloat(window.getComputedStyle(slide.querySelector('.story-author')).paddingTop) : 0;
 
+            let safetyCounter = 0;
+
             while (safetyCounter < 60) {
+                // 1. Aktuelle Zeilenanzahl des Titels ermitteln
+                const titleFontSizePx = parseFloat(window.getComputedStyle(titleEl).fontSize);
+                const titleLineHeightPx = titleFontSizePx * 1.25;
+                const activeTitleLines = Math.round(titleEl.offsetHeight / titleLineHeightPx);
+
+                // 2. Maximale Zeilenanzahl des Untertitels anhand der Matrix festlegen
+                let maxAllowedDescLines = 4; // Fallback
+                if (activeTitleLines >= 6) {
+                    maxAllowedDescLines = 5;
+                } else if (activeTitleLines === 5) {
+                    maxAllowedDescLines = 5;
+                } else if (activeTitleLines <= 4) {
+                    maxAllowedDescLines = 6;
+                }
+
+                // Dynamisches CSS-Limit und fixe Mindesthöhe (Platzhalter für 4 Zeilen) zuweisen
+                if (descEl) {
+                    descEl.style.webkitLineClamp = maxAllowedDescLines;
+                    descEl.style.minHeight = `calc(4 * 1.50 * ${descSize}vh)`;
+                }
+
+                // 3. Gesamthöhe aller Elemente im Textbereich berechnen
                 const totalNeededHeight = 
                     (slide.querySelector('.ticker-badge')?.offsetHeight || 0) + badgeMargin +
                     titleEl.offsetHeight + titleMargin +
                     (descEl?.offsetHeight || 0) + descMargin +
                     (slide.querySelector('.story-author')?.offsetHeight || 0) + authorPadding;
                 
-                // KORREKTUR: Puffer auf 12px erhöht. Schützt g, p, q vor dem Abschneiden durch den Container-Rand.
-                const maxAllowedHeight = content.clientHeight - 12;
+                // Erhöhter Sicherheitsabstand am unteren Bildschirmrand, um g, p, q perfekt zu schützen
+                const maxAllowedHeight = content.clientHeight - 16;
 
+                // 4. Prüfen, ob der Inhalt den Platz sprengt
                 if (totalNeededHeight > maxAllowedHeight) {
-                    // Schrittweise Verkleinerung beider Elemente
                     if (titleSize > 1.8) titleSize -= 0.06;
                     if (descSize > 1.4 && descEl) descSize -= 0.03;
 
                     titleEl.style.fontSize = titleSize + 'vh';
-                    if (descEl) {
-                        descEl.style.fontSize = descSize + 'vh';
-                        descEl.style.minHeight = `calc(4 * 1.50 * ${descSize}vh)`;
-                    }
+                    if (descEl) descEl.style.fontSize = descSize + 'vh';
                     
                     safetyCounter++;
                 } else {
@@ -480,6 +498,7 @@
 
             const activeSlide = slides[currentIndex];
             if (activeSlide) {
+                // Vor der Berechnung kurz anzeigen, damit offsetHeight Werte existieren
                 adjustFontSize(activeSlide);
             }
 
