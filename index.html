@@ -151,12 +151,12 @@
             background: linear-gradient(to bottom, transparent, var(--bg-color));
         }
 
-        /* Textbereich: Baut sich dank column-reverse von UNTEN nach OBEN auf */
+        /* Textbereich: Ausrichtung strikt von unten nach oben */
         .content-container {
             flex: 1;
-            padding: 2.5vh 6% 1.5vh 6%; 
+            padding: 2.5vh 6% 1.8vh 6%; 
             display: flex;
-            flex-direction: column-reverse; /* WICHTIG: Richtet Elemente an der Unterkante aus */
+            flex-direction: column-reverse; 
             justify-content: flex-start;
             background-color: var(--bg-color);
             overflow: hidden;
@@ -166,25 +166,25 @@
             font-size: 1.8vh;
             color: var(--text-muted);
             padding-top: 1.0vh;
-            margin-bottom: 0.5vh;
+            margin-bottom: 0.3vh;
             opacity: 0.7;
         }
 
-        /* Beschreibung (Untertitel): Blockiert immer min. 4 Zeilen, erlaubt 5 */
+        /* Beschreibung (Untertitel): Fixiert auf maximal 5 Zeilen mit sauberem Cutoff */
         .story-description {
             font-size: 2.3vh; 
             line-height: 1.50; 
             color: var(--text-muted);
             font-weight: 400;
-            min-height: calc(4 * 1.50 * 2.3vh); /* Reserviert fix Platz für 4 Zeilen */
+            min-height: calc(4 * 1.50 * 2.3vh); 
             display: -webkit-box;
-            -webkit-line-clamp: 5; /* Schneidet hart nach der 5. Zeile ab falls nötig mit ... */
+            -webkit-line-clamp: 5; 
             -webkit-box-orient: vertical;
             overflow: hidden;
-            margin-bottom: 1.8vh; /* Abstand zum Titel darüber */
+            margin-bottom: 1.8vh; 
         }
 
-        /* Titel: Wächst unbegrenzt nach oben weg, wird vom JS geschützt */
+        /* Titel: Flexibel nach oben baubar */
         .story-title {
             font-family: Georgia, serif;
             font-size: 4.2vh; 
@@ -194,7 +194,7 @@
             letter-spacing: -0.3px;
             word-break: break-word;
             margin-bottom: 1.2vh;
-            display: block; /* Volle Flexibilität nach oben */
+            display: block; 
         }
 
         .ticker-badge {
@@ -399,7 +399,6 @@
                 const slide = document.createElement('div');
                 slide.className = 'slide ' + (idx === 0 ? 'active' : '');
                 
-                // Dank column-reverse bauen wir das DOM von unten nach oben auf:
                 slide.innerHTML = `
                     <div class="image-container">
                         <img class="story-img" src="${story.imageUrl}" alt="News">
@@ -418,7 +417,7 @@
             setTimeout(fetchFeed, stories.length * STORY_DURATION);
         }
 
-        // KORRIGIERTE AUTOMATISCHE GRÖSSENANPASSUNG VON UNTEN
+        // DYNAMISCHE BERECHNUNG MIT FOKUS AUF UNTERLÄNGEN-SCHUTZ
         function adjustFontSize(slide) {
             const content = slide.querySelector('.content-container');
             const titleEl = slide.querySelector('.story-title');
@@ -438,26 +437,24 @@
             const descMargin = descEl ? parseFloat(window.getComputedStyle(descEl).marginBottom) : 0;
             const authorPadding = slide.querySelector('.story-author') ? parseFloat(window.getComputedStyle(slide.querySelector('.story-author')).paddingTop) : 0;
 
-            while (safetyCounter < 50) {
-                // Dynamisch berechnen, wie viel Platz alle Textelemente in der unteren Hälfte verbrauchen
+            while (safetyCounter < 60) {
                 const totalNeededHeight = 
                     (slide.querySelector('.ticker-badge')?.offsetHeight || 0) + badgeMargin +
                     titleEl.offsetHeight + titleMargin +
                     (descEl?.offsetHeight || 0) + descMargin +
                     (slide.querySelector('.story-author')?.offsetHeight || 0) + authorPadding;
                 
-                // Maximal verfügbarer Raum in der unteren Bildschirmhälfte minus kleiner Sicherheitspuffer
-                const maxAllowedHeight = content.clientHeight - 4;
+                // KORREKTUR: Puffer auf 12px erhöht. Schützt g, p, q vor dem Abschneiden durch den Container-Rand.
+                const maxAllowedHeight = content.clientHeight - 12;
 
-                // Falls der Text nach oben hin ausbricht und das Bild schneiden würde, verkleinern wir
                 if (totalNeededHeight > maxAllowedHeight) {
-                    if (titleSize > 1.8) titleSize -= 0.08;
-                    if (descSize > 1.4 && descEl) descSize -= 0.04;
+                    // Schrittweise Verkleinerung beider Elemente
+                    if (titleSize > 1.8) titleSize -= 0.06;
+                    if (descSize > 1.4 && descEl) descSize -= 0.03;
 
                     titleEl.style.fontSize = titleSize + 'vh';
                     if (descEl) {
                         descEl.style.fontSize = descSize + 'vh';
-                        // Dynamisches min-height anpassen, damit das Verhältnis bei Verkleinerung intakt bleibt
                         descEl.style.minHeight = `calc(4 * 1.50 * ${descSize}vh)`;
                     }
                     
