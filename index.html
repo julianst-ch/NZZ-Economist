@@ -151,10 +151,10 @@
             background: linear-gradient(to bottom, transparent, var(--bg-color));
         }
 
-        /* Textbereich */
+        /* Textbereich: padding-bottom auf 1.5vh reduziert, um den roten Bereich freizugeben */
         .content-container {
             flex: 1;
-            padding: 2.5vh 6% 4.5vh 6%; 
+            padding: 2.5vh 6% 1.5vh 6%; 
             display: flex;
             flex-direction: column;
             justify-content: flex-start;
@@ -172,7 +172,7 @@
             margin-bottom: 1.2vh;
         }
 
-        /* Titel: Maximal 5 Zeilen */
+        /* Titel */
         .story-title {
             font-family: Georgia, serif;
             font-size: 4.2vh; 
@@ -188,14 +188,14 @@
             overflow: hidden;
         }
 
-        /* Beschreibung: Maximal 5 Zeilen mit sauberem Line-Height */
+        /* Beschreibung: Maximiert auf bis zu 6 Zeilen, falls Platz benötigt wird */
         .story-description {
             font-size: 2.3vh; 
-            line-height: 1.50; /* Präzise mit JS synchronisiert */
+            line-height: 1.50; 
             color: var(--text-muted);
             font-weight: 400;
             display: -webkit-box;
-            -webkit-line-clamp: 5;
+            -webkit-line-clamp: 6;
             -webkit-box-orient: vertical;
             overflow: hidden;
         }
@@ -418,7 +418,6 @@
             setTimeout(fetchFeed, stories.length * STORY_DURATION);
         }
 
-        // KORRIGIERTE ANPASSUNG MIT PIXEL-PERFEKTEN FAKTOREN
         function adjustFontSize(slide) {
             const content = slide.querySelector('.content-container');
             const titleEl = slide.querySelector('.story-title');
@@ -438,16 +437,14 @@
             const authorPadding = slide.querySelector('.story-author') ? parseFloat(window.getComputedStyle(slide.querySelector('.story-author')).paddingTop) : 0;
 
             while (safetyCounter < 45) {
-                // Titel: Zeilen berechnen anhand line-height: 1.25
                 const titleFontSizePx = parseFloat(window.getComputedStyle(titleEl).fontSize);
                 const titleLineHeightPx = titleFontSizePx * 1.25;
                 const titleLines = Math.ceil((titleEl.offsetHeight - 1) / titleLineHeightPx);
 
-                // Subtitel: Zeilen berechnen anhand exakter CSS line-height: 1.50
                 let descLines = 0;
                 if (descEl) {
                     const descFontSizePx = parseFloat(window.getComputedStyle(descEl).fontSize);
-                    const descLineHeightPx = descFontSizePx * 1.50; // KORREKTUR: Synchronisiert mit CSS
+                    const descLineHeightPx = descFontSizePx * 1.50;
                     descLines = Math.ceil((descEl.offsetHeight - 1) / descLineHeightPx);
                 }
 
@@ -457,10 +454,10 @@
                     (descEl?.offsetHeight || 0) +
                     (slide.querySelector('.story-author')?.offsetHeight || 0) + authorPadding;
                 
-                // KORREKTUR: 5px Sicherheitspuffer gegen Subpixel-Abschneidung am unteren Ende
-                const maxAllowedHeight = content.clientHeight - 5;
+                // Erlaubt das Wachstum des Texts bis ganz nach unten (nur noch 2px Puffer statt 5px)
+                const maxAllowedHeight = content.clientHeight - 2;
 
-                if (titleLines > 5 || descLines > 5 || totalNeededHeight > maxAllowedHeight) {
+                if (titleLines > 5 || descLines > 6 || totalNeededHeight > maxAllowedHeight) {
                     if (titleSize > 1.8) titleSize -= 0.08;
                     if (descSize > 1.4 && descEl) descSize -= 0.04;
 
